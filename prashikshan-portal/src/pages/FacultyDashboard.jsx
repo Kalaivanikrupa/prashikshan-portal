@@ -1,90 +1,197 @@
 import React, { useState } from 'react';
+import ApprovalList from './ApprovalList';
+import LogDefaultersView from './LogDefaultersView';
+import StatsCard from './StatsCard';
+import StudentDetailsTable from './StudentDetailsTable';
 
 const FacultyDashboard = () => {
+  // --- NEW MAPPING CONFIG ---
+  const [facultyProfile] = useState({
+    name: "Dr. Rajesh Kumar",
+    dept: "CSE" // Faculty belongs to CSE
+  });
+
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [isLoggerOpen, setIsLoggerOpen] = useState(true);
+  const [filterType, setFilterType] = useState('ALL'); 
+
   const [students, setStudents] = useState([
-    { id: 101, name: "Arun Kumar", company: "TechCorp Solutions", progress: 85, attendance: "18/20", status: "Active" },
-    { id: 102, name: "Sivani S", company: "Creative UI Lab", progress: 100, attendance: "20/20", status: "Completed" },
-    { id: 103, name: "Vikram K", company: "DataSync Inc", progress: 40, attendance: "10/20", status: "On Leave" }
+    // Added 'dept' to map with faculty
+    { id: 101, name: "Arun Kumar", company: "TechCorp", status: "Active", dept: "CSE", lastLogDate: "2026-03-06", daysCompleted: 15, totalDays: 45, isAlerted: false },
+    { id: 102, name: "Sivani S", company: "Creative UI", status: "Completed", dept: "CSE", lastLogDate: "2026-03-05", daysCompleted: 60, totalDays: 60, isAlerted: false },
+    { id: 103, name: "Vikram K", company: "DataSync Inc", status: "Active", dept: "ECE", lastLogDate: "2026-03-04", daysCompleted: 8, totalDays: 30, isAlerted: false }, 
+    { id: 104, name: "Kalaivani S", company: "ZOHO", status: "Pending", dept: "CSE", lastLogDate: null, daysCompleted: 0, totalDays: 45, isAlerted: false },
+    { id: 105, name: "Rahul V", company: "Amazon", status: "Active", dept: "MECH", lastLogDate: "2026-03-06", daysCompleted: 20, totalDays: 30, isAlerted: false }, 
   ]);
 
-  const approveCredits = (id) => {
-    alert(`Credits Approved for Student ID: ${id}. Data synced with NEP Academic Bank of Credits (ABC).`);
+  const today = "2026-03-06"; 
+
+  // --- MAPPING LOGIC START ---
+  // Only students who belong to the same department as the faculty
+  const mappedStudents = students.filter(s => s.dept === facultyProfile.dept);
+  // --- MAPPING LOGIC END ---
+
+  // --- STATS LOGIC (Now using mappedStudents) ---
+  const totalStudents = mappedStudents.length;
+  const inInternship = mappedStudents.filter(s => s.status === "Active").length;
+  const notInInternship = mappedStudents.filter(s => s.status === "Pending").length;
+  const completedInternship = mappedStudents.filter(s => s.status === "Completed").length;
+
+  const logDefaulters = mappedStudents.filter(s => s.status === "Active" && s.lastLogDate !== today);
+  const pendingApprovals = mappedStudents.filter(s => s.status === "Pending");
+
+  // --- FILTERING LOGIC (Now using mappedStudents) ---
+  const getFilteredData = () => {
+    let data = mappedStudents;
+    if (filterType === 'ACTIVE') data = mappedStudents.filter(s => s.status === 'Active');
+    if (filterType === 'PENDING') data = mappedStudents.filter(s => s.status === 'Pending');
+    if (filterType === 'COMPLETED') data = mappedStudents.filter(s => s.status === 'Completed');
+    return data;
+  };
+
+  const handleApprove = (id) => {
+    setStudents(prev => prev.map(s => s.id === id ? { ...s, status: "Active" } : s));
+    alert("Internship Approved Successfully!");
+  };
+
+  const handleSendAlert = (id) => {
+    setStudents(prev => prev.map(s => s.id === id ? { ...s, isAlerted: true } : s));
+    alert("Alert sent to the student!");
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] p-8">
-      <div className="max-w-5xl mx-auto">
-        {/* Header Section */}
-        <div className="flex justify-between items-end mb-8">
+    <div className="flex min-h-screen bg-[#f8fafc] font-sans">
+      
+      {/* SIDEBAR */}
+      <div className="w-72 bg-slate-900 text-white p-6 shadow-2xl flex flex-col fixed h-full z-10">
+        <h2 className="text-2xl font-black mb-1 italic tracking-tighter text-indigo-400 uppercase">Prashikshan</h2>
+        {/* Added Dept display below logo */}
+        <p className="text-[10px] font-bold text-slate-500 mb-10 tracking-widest uppercase">Department: {facultyProfile.dept}</p>
+        
+        <nav className="space-y-3 flex-1 text-sm font-bold">
+          <div 
+            onClick={() => {setActiveTab('dashboard'); setIsLoggerOpen(false);}}
+            className={`p-4 rounded-2xl cursor-pointer flex items-center gap-3 transition-all ${
+              activeTab === 'dashboard' ? 'bg-indigo-600 shadow-lg' : 'text-slate-400 hover:bg-slate-800'
+            }`}
+          >
+            🏠 Dashboard Overview
+          </div>
+
           <div>
-            <h1 className="text-3xl font-black text-slate-900 tracking-tight">Faculty <span className="text-indigo-600">Supervisor</span></h1>
-            <p className="text-slate-500 font-medium">Monitoring Semester 5 Internship Progress (NEP 2020)</p>
-          </div>
-          <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm text-center">
-            <p className="text-[10px] font-bold text-slate-400 uppercase">Total Mentees</p>
-            <p className="text-2xl font-black text-indigo-600">{students.length}</p>
-          </div>
-        </div>
+            <div 
+              onClick={() => setIsLoggerOpen(!isLoggerOpen)} 
+              className="p-4 rounded-2xl cursor-pointer flex items-center justify-between text-slate-400 hover:bg-slate-800"
+            >
+              <div className="flex items-center gap-3">📝 Logger Management</div>
+              <span className={`transition-transform duration-300 ${isLoggerOpen ? 'rotate-180' : ''}`}>▼</span>
+            </div>
 
-        {/* Student Progress Table */}
-        <div className="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-100">
-                <th className="p-5 text-slate-500 font-bold uppercase text-[10px] tracking-widest">Mentee Name</th>
-                <th className="p-5 text-slate-500 font-bold uppercase text-[10px] tracking-widest">Assigned Industry</th>
-                <th className="p-5 text-slate-500 font-bold uppercase text-[10px] tracking-widest">Progress</th>
-                <th className="p-5 text-slate-500 font-bold uppercase text-[10px] tracking-widest">NEP Credits</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {students.map((student) => (
-                <tr key={student.id} className="hover:bg-indigo-50/30 transition-colors">
-                  <td className="p-5">
-                    <p className="font-bold text-slate-800">{student.name}</p>
-                    <p className="text-[10px] text-slate-400 font-medium italic">ID: {student.id}</p>
-                  </td>
-                  <td className="p-5 text-sm font-semibold text-slate-600">{student.company}</td>
-                  <td className="p-5">
-                    <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                      <div 
-                        className={`h-full ${student.progress === 100 ? 'bg-green-500' : 'bg-indigo-500'}`} 
-                        style={{ width: `${student.progress}%` }}
-                      ></div>
-                    </div>
-                    <p className="text-[10px] mt-1 font-bold text-slate-500">{student.progress}% Work Completed</p>
-                  </td>
-                  <td className="p-5">
-                    {student.status === "Completed" ? (
-                      <button 
-                        onClick={() => approveCredits(student.id)}
-                        className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-xl text-xs font-black transition shadow-lg shadow-green-100"
-                      >
-                        VALIDATE & APPROVE
-                      </button>
-                    ) : (
-                      <span className="bg-slate-100 text-slate-400 px-4 py-2 rounded-xl text-xs font-bold border border-slate-200 cursor-not-allowed">
-                        IN PROGRESS
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            {isLoggerOpen && (
+              <div className="ml-6 mt-2 space-y-1 border-l-2 border-slate-700 pl-4 animate-in slide-in-from-top-2">
+                <button 
+                  onClick={() => setActiveTab('approval-list')} 
+                  className={`w-full text-left p-3 rounded-xl text-[10px] font-black uppercase transition-colors ${
+                    activeTab === 'approval-list' ? 'text-indigo-400 bg-indigo-500/10' : 'text-slate-500 hover:text-white'
+                  }`}
+                >
+                  • Approval List ({pendingApprovals.length})
+                </button>
+                <button 
+                  onClick={() => setActiveTab('log-defaulters')} 
+                  className={`w-full text-left p-3 rounded-xl text-[10px] font-black uppercase transition-colors ${
+                    activeTab === 'log-defaulters' ? 'text-red-400 bg-red-500/10' : 'text-slate-500 hover:text-white'
+                  }`}
+                >
+                  • Log Defaulters ({logDefaulters.length})
+                </button>
+              </div>
+            )}
+          </div>
+        </nav>
 
-        {/* Quick Insights Section */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">
-          <div className="bg-indigo-600 rounded-3xl p-6 text-white shadow-xl shadow-indigo-100">
-            <h3 className="text-sm font-bold opacity-80 uppercase tracking-widest mb-4">Verification Alert</h3>
-            <p className="text-lg font-medium">2 Logbooks are pending for your review this week. Kindly verify for credit calculation.</p>
-          </div>
-          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
-            <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-4">NEP Compliance Tip</h3>
-            <p className="text-slate-700 text-sm italic">"As per NEP 2020, students must complete 120 hours of field-based internship to be eligible for 4 academic credits."</p>
-          </div>
+        <div className="pt-6 border-t border-slate-800">
+           <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Faculty Access</p>
+           <p className="text-xs font-black text-slate-300 mt-1">{facultyProfile.name}</p>
         </div>
+      </div>
+
+      {/* MAIN CONTENT AREA */}
+      <div className="flex-1 ml-72 p-10">
+        
+        {activeTab === 'dashboard' && (
+          <div className="animate-in fade-in duration-500">
+            <header className="mb-10">
+              <h1 className="text-3xl font-black text-slate-800 mb-1 uppercase tracking-tight">Main Dashboard</h1>
+              {/* Updated subtitle to show dynamic dept */}
+              <p className="text-slate-400 font-bold text-xs tracking-[0.2em]">STATISTICS & STUDENT DETAILS ({facultyProfile.dept})</p>
+            </header>
+
+            <div className="grid grid-cols-2 gap-6 mb-12">
+              <StatsCard 
+                title="Total Registered" 
+                count={totalStudents} 
+                subtitle={`Total ${facultyProfile.dept} Students`}
+                isActive={filterType === 'ALL'} 
+                onClick={() => setFilterType('ALL')}
+                activeBg="bg-indigo-600" 
+                activeBorder="border-indigo-600" 
+                activeText="text-indigo-200"
+              />
+              <StatsCard 
+                title="In Internship" 
+                count={inInternship} 
+                subtitle="Currently active"
+                isActive={filterType === 'ACTIVE'} 
+                onClick={() => setFilterType('ACTIVE')}
+                activeBg="bg-emerald-600" 
+                activeBorder="border-emerald-600" 
+                activeText="text-emerald-100"
+              />
+              <StatsCard 
+                title="Not In Internship" 
+                count={notInInternship} 
+                subtitle="Awaiting approval"
+                isActive={filterType === 'PENDING'} 
+                onClick={() => setFilterType('PENDING')}
+                activeBg="bg-amber-500" 
+                activeBorder="border-amber-500" 
+                activeText="text-amber-100"
+              />
+              <StatsCard 
+                title="Internship Completed" 
+                count={completedInternship} 
+                subtitle="Successfully finished"
+                isActive={filterType === 'COMPLETED'} 
+                onClick={() => setFilterType('COMPLETED')}
+                activeBg="bg-slate-800" 
+                activeBorder="border-slate-800" 
+                activeText="text-slate-400"
+              />
+            </div>
+
+            <StudentDetailsTable 
+              filteredStudents={getFilteredData()} 
+              filterType={filterType} 
+            />
+          </div>
+        )}
+
+        {activeTab === 'approval-list' && (
+          <ApprovalList 
+            pendingApprovals={pendingApprovals} 
+            handleApprove={handleApprove} 
+          />
+        )}
+
+        {activeTab === 'log-defaulters' && (
+          <LogDefaultersView 
+            logDefaulters={logDefaulters} 
+            handleSendAlert={handleSendAlert} 
+            today={today} 
+          />
+        )}
+        
       </div>
     </div>
   );
